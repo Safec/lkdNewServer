@@ -367,14 +367,41 @@ class RequestController extends AbstractController
             'opened'          => 'Y',
         ];
 
-        $filePaths = [];
-        if (!empty($uploadedFiles['project_info'])) {
-            foreach ($uploadedFiles['project_info'] as $fileName) {
-                $filePaths[] = $this->getParameter('kernel.project_dir') . '/uploads/' . $fileName;
+        // Собираем все файлы (invoice + project_info) в один ZIP
+        $allFiles = [];
+        foreach ($uploadedFiles as $field => $files) {
+            foreach ($files as $fileName) {
+                $path = $this->getParameter('kernel.project_dir') . '/uploads/' . $fileName;
+                if (is_file($path)) {
+                    $allFiles[$fileName] = $path;
+                }
             }
         }
 
-        $this->bitrix24Service->createNotificationItemWithFiles($notificationData, $filePaths);
+        $filePaths = [];
+        $zipPath = null;
+        if ($allFiles !== []) {
+            $zipPath = $this->getParameter('kernel.project_dir') . '/uploads/tmp/notification_' . uniqid() . '.zip';
+            $zip = new \ZipArchive();
+            if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true) {
+                foreach ($allFiles as $name => $path) {
+                    $zip->addFile($path, $name);
+                }
+                $zip->close();
+                if (is_file($zipPath) && filesize($zipPath) > 0) {
+                    $filePaths[] = $zipPath;
+                }
+            }
+        }
+
+        try {
+            $this->bitrix24Service->createNotificationItemWithFiles($notificationData, $filePaths);
+        } finally {
+            // Удаляем временный ZIP после отправки (успешной или нет)
+            if ($zipPath !== null && is_file($zipPath)) {
+                @unlink($zipPath);
+            }
+        }
     }
 
     /**
