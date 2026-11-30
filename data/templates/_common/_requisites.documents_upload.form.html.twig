@@ -1,4 +1,4 @@
-{% macro document_uploader(form) %}
+{% macro document_uploader(form, show_label = true) %}
     <div class="ui-document-uploader {% if form.vars.required|default %}required{% endif %}">
         {% set files_index = form.files|length > 0 ? max(form.files|keys) + 1 : 0 %}
         {% set prototype_form = form.files.vars.prototype %}
@@ -45,7 +45,10 @@
             </label>
         {% endset %}
 
-        <h5 class="mb-2">{{ form_label(form) }}</h5>
+        {% if show_label %}
+            <h5 class="mb-2">{{ form_label(form) }}</h5>
+        {% endif %}
+
         {% if form.vars.name == 'passport' %}
             <div>
                 <div>Если Вы готовы подписать договор <b>через операторов электронного документооборота</b> -страницы паспорта загружать <b>не нужно</b>.</div>

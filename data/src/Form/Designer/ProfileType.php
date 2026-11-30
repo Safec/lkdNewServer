@@ -20,10 +20,22 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints as Assert;
 
+use App\Entity\Document;
+use App\Form\UploadDocumentType;
+use App\Repository\DocumentRepository;
+use Symfony\Component\Form\Event\PreSetDataEvent;
+use Symfony\Component\Form\FormEvents;
+use App\Validator\AtLeastOneVerificationMethod;
+
 use function Symfony\Component\Translation\t;
 
 class ProfileType extends AbstractType
 {
+    public function __construct(
+        private readonly DocumentRepository $documentRepository,
+    ) {
+    }
+
     /** @noinspection SpellCheckingInspection */
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
@@ -43,6 +55,12 @@ class ProfileType extends AbstractType
             ->add('avatar', HiddenType::class, [
                 'property_path' => 'profile.avatar',
                 'required' => false,
+            ])
+            ->add('diploma', UploadDocumentType::class, [
+                'label' => t('documents.individual.diploma'),
+                'required' => false,
+                'mapped' => false, // так как сохраняем вручную
+                'data' => $options['diploma_document'], // <-- ПЕРЕДАЕМ ДОКУМЕНТ
             ])
             ->add('fullName', options: [
                 'property_path' => 'profile.fullName',
@@ -352,12 +370,13 @@ class ProfileType extends AbstractType
             'disabled_fields' => [],
             'without_fields' => [],
             'with_optional_fields' => [],
+            'diploma_document' => null,
             'avatar_file_accept' => implode(', ', Environment::getImageSupportedMimeTypes()),
             'avatar_file_help' => sprintf(
                 "%s\n(до %s мб)",
                 implode(', ', Environment::getImageSupportedExtensions()),
                 floor(Environment::getMaxFileSizeMb())
-            ),
+            )
         ]);
 
         $resolver->setAllowedTypes('disabled_fields', 'array');

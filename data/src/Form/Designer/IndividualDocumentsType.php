@@ -68,10 +68,6 @@ class IndividualDocumentsType extends AbstractType
                 'label' => t('documents.individual.passport'),
                 'required' => false,
             ])
-            ->add('diploma', UploadDocumentType::class, [
-                'label' => t('documents.individual.diploma'),
-                'required' => true,
-            ])
             ->add('save', SubmitType::class, [
                 'label' => $options['save_label'] ?? t('documents.send'),
             ])

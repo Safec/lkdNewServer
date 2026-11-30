@@ -49,90 +49,11 @@ class IndividualType extends AbstractType
                     new Assert\Email(),
                 ],
             ])
-            ->add('company', options: [
-                'required' => true,
-                'label' => t('form.company.label'),
-                'attr' => [
-                    'placeholder' => t('form.company.placeholder'),
-                ],
-            ])
             ->add('legalAddress', options: [
                 'required' => true,
                 'label' => t('form.legal_address.label'),
                 'attr' => [
                     'placeholder' => t('form.legal_address.placeholder'),
-                ],
-            ])
-            ->add('mailingAddress', options: [
-                'required' => true,
-                'label' => t('form.mailing_address.label'),
-                'attr' => [
-                    'placeholder' => t('form.mailing_address.placeholder'),
-                ],
-            ])
-            ->add('INN', options: [
-                'label' => t('form.INN.label'),
-                'attr' => [
-                    'placeholder' => t('form.INN.placeholder'),
-                    'data-mask' => '0000000000[00]',
-                ],
-                'constraints' => [
-                    new Assert\Length(min: 10, max: 12),
-                    new Assert\Regex(pattern: '/^\d{10,12}$/'),
-                ],
-            ])
-            ->add('OGRNIP', options: [
-                'label' => t('form.OGRNIP.label'),
-                'attr' => [
-                    'placeholder' => t('form.OGRNIP.placeholder'),
-                    'data-mask' => '000000000000000',
-                ],
-                'constraints' => [
-                    new Assert\Length(exactly: 15),
-                    new Assert\Regex(pattern: '/^\d{15}$/'),
-                ],
-            ])
-            ->add('passport', TextType::class, [
-                'attr' => [
-                    'placeholder' => t('form.passport.placeholder'),
-                    'maxlength' => 1024,
-                ],
-            ])
-            ->add('bankAccountNumber', options: [
-                'attr' => [
-                    'placeholder' => t('form.bank_account_number.placeholder'),
-                    'data-mask' => '00000000000000000000',
-                ],
-                'constraints' => [
-                    new Assert\Length(exactly: 20),
-                    new Assert\Regex(pattern: '/^\d{20}$/'),
-                ],
-            ])
-            ->add('bankCorrespondentAccount', options: [
-                'attr' => [
-                    'placeholder' => t('form.bank_correspondent_account.placeholder'),
-                    'data-mask' => '00000000000000000000',
-                ],
-                'constraints' => [
-                    new Assert\Length(exactly: 20),
-                    new Assert\Regex(pattern: '/^\d{20}$/'),
-                ],
-            ])
-            ->add('bank', options: [
-                'label' => t('form.recipient_bank.label'),
-                'attr' => [
-                    'placeholder' => t('form.bank.placeholder'),
-                ],
-            ])
-            ->add('BIK', options: [
-                'label' => t('form.BIK.label'),
-                'attr' => [
-                    'placeholder' => t('form.BIK.placeholder'),
-                    'data-mask' => '000000000',
-                ],
-                'constraints' => [
-                    new Assert\Length(exactly: 9),
-                    new Assert\Regex(pattern: '/^\d{9}$/'),
                 ],
             ])
             ->add('save', SubmitType::class, [

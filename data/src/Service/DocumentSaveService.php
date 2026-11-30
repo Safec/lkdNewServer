@@ -17,29 +17,45 @@ class DocumentSaveService
 
     public function save(Document $document): self
     {
-        $document->setFiles(array_map(function ($file) {
+        $newFiles = [];
+        $files = $document->getFiles();
+
+        foreach ($files as $file) {
+            // 1. Разворачиваем массив из формы (UploadFileType)
             if (is_array($file)) {
-                /** @var File|string|null $file */
-                $file = ($file['file'] ?? null) ?: ($file['path'] ?? null);
+                $uploadedFile = $file['file'] ?? null;
+                $path = $file['path'] ?? null;
+
+                if ($uploadedFile instanceof File) {
+                    $file = $uploadedFile;
+                } elseif (!empty($path) && is_string($path)) {
+                    $file = $path;
+                } else {
+                    continue;
+                }
             }
 
+            // 2. Если это новый загруженный файл
             if ($file instanceof File) {
                 try {
-                    return $this->privateUploadService->upload($file, 'documents');
-                } catch (FilesystemException) {
-                    return null;
-                }
-            } elseif (is_string($file) && $this->privateUploadService->isTemporary($file)) {
-                try {
-                    return $this->privateUploadService->move($file, 'documents');
-                } catch (FilesystemException) {
-                    return null;
-                }
-            } else {
-                return $file;
+                    $newFiles[] = $this->privateUploadService->upload($file, 'documents');
+                } catch (FilesystemException) {}
+                continue;
             }
-        }, $document->getFiles()));
 
+            // 3. Если это строка (путь)
+            if (is_string($file) && trim($file) !== '') {
+                if ($this->privateUploadService->isTemporary($file)) {
+                    try {
+                        $newFiles[] = $this->privateUploadService->move($file, 'documents');
+                    } catch (FilesystemException) {}
+                } else {
+                    $newFiles[] = $file;
+                }
+            }
+        }
+
+        $document->setFiles($newFiles);
         $this->documentRepository->save($document);
 
         return $this;

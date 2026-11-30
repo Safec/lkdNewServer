@@ -16,24 +16,6 @@
             </div>
             <div>
                 {{ form_row(form.company) }}
-                {{ form_row(form.charter) }}
-                {{ form_row(form.legalAddress) }}
-                {{ form_row(form.mailingAddress) }}
-            </div>
-            <div class="form-row">
-                {{ form_row(form.INN, {'attr': {'oninput': 'App.UI.Dadata.onChangeInn(this)'}}) }}
-                {{ form_row(form.KPP) }}
-            </div>
-            <div>
-                {{ form_row(form.OGRN) }}
-            </div>
-            <div class="form-row">
-                {{ form_row(form.bankAccountNumber) }}
-                {{ form_row(form.bank) }}
-            </div>
-            <div class="form-row">
-                {{ form_row(form.bankCorrespondentAccount) }}
-                {{ form_row(form.BIK) }}
             </div>
             <div>
                 {{ form_row(form.save, {'attr': {'data-form-required': ''}}) }}

@@ -110,6 +110,34 @@ class ImportUserRequestsCommand extends Command
                     ? $clientPhoneNorm
                     : $clientPhoneRaw; // оставляем как есть, если невалиден
 
+
+                // ===== НАЧАЛО ВСТАВКИ =====
+                $requestData = [
+                    'type'          => $d['type'],
+                    'request_name'  => $d['request_name'],
+                    'phone'         => $clientPhoneOut,
+                    'address'       => $d['address'],
+                    'product_list'  => $d['product_list'],
+                    'link'          => $d['link'],
+                    'way'           => $d['way'],
+                    'question'      => $d['question'],
+                    'invoice_files' => $d['invoice_files_arr'],
+                    'project_files' => $d['project_files_arr'],
+                ];
+
+                $existing = $this->em->getRepository(UserRequest::class)->findOneBy([
+                    'user' => $user,
+                    'data' => $requestData,
+                ]);
+
+                if ($existing !== null) {
+                    $skipped++;
+                    continue;
+                }
+                // ===== КОНЕЦ ВСТАВКИ =====
+
+
+
                 $request = new UserRequest();
                 $request->setUser($user);
                 $request->setData([

@@ -17,20 +17,6 @@
             <div>
                 {{ form_row(form.address) }}
             </div>
-            <div class="form-row">
-                {{ form_row(form.INN, {'attr': {'oninput': 'App.UI.Dadata.onChangeInn(this)'}}) }}
-            </div>
-            <div>
-                {{ form_row(form.passport) }}
-            </div>
-            <div class="form-row">
-                {{ form_row(form.bankAccountNumber) }}
-                {{ form_row(form.bank) }}
-            </div>
-            <div class="form-row">
-                {{ form_row(form.bankCorrespondentAccount) }}
-                {{ form_row(form.BIK) }}
-            </div>
             <div>
                 {{ form_row(form.save, {'attr': {'data-form-required': ''}}) }}
             </div>

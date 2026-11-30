@@ -194,13 +194,6 @@ class RequestController extends AbstractController
             $em->persist($userRequest);
             $em->flush();
 
-            $this->sendToBitrix24(
-                $user,
-                'Запрос скидки',
-                $data,
-                $uploadedFiles
-            );
-
             // Отправка email
             $email = (new Email())
                 ->from('info.design.ask@mail.ru')
@@ -254,13 +247,6 @@ class RequestController extends AbstractController
             $em->persist($userRequest);
             $em->flush();
 
-            $this->sendToBitrix24(
-                $user,
-                'Запрос 3D модели',
-                $data,
-                []
-            );
-
             // Отправка email
             $email = (new Email())
                 ->from('info.design.ask@mail.ru')
@@ -299,13 +285,6 @@ class RequestController extends AbstractController
 
             $em->persist($userRequest);
             $em->flush();
-
-            $this->sendToBitrix24(
-                $user,
-                'Вопрос',
-                $data,
-                []
-            );
 
             // Отправка email
             $email = (new Email())
@@ -378,7 +357,7 @@ class RequestController extends AbstractController
         $requisites = $user->getRequisites();
 
         $notificationData = [
-            'title'           => sprintf('%s от %s', $type, $requisites?->getFullName() ?? $user->getUserIdentifier()),
+            'title'           => sprintf('%s', $requisites?->getFullName() ?? $user->getUserIdentifier()),
             'assignedById'    => 16,
             'designerPhone'   => $user->getPhone(),
             'clientFullName'  => $data['fullName'] ?? null,

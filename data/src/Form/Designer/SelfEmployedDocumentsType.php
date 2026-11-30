@@ -71,10 +71,6 @@ class SelfEmployedDocumentsType extends AbstractType
                 'label' => t('documents.self_employed.bank_account'),
                 'required' => true,
             ])
-            ->add('diploma', UploadDocumentType::class, [
-                'label' => t('documents.self_employed.diploma'),
-                'required' => true,
-            ])
             ->add('save', SubmitType::class, [
                 'label' => $options['save_label'] ?? t('documents.send'),
             ])

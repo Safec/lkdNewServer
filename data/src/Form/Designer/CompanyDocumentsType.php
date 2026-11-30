@@ -75,10 +75,6 @@ class CompanyDocumentsType extends AbstractType
                 'label' => t('documents.company.bank_account'),
                 'required' => true,
             ])
-            ->add('diploma', UploadDocumentType::class, [
-                'label' => t('documents.company.diploma'),
-                'required' => true,
-            ])
             ->add('save', SubmitType::class, [
                 'label' => $options['save_label'] ?? t('documents.send'),
             ])

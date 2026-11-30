@@ -7,6 +7,7 @@ namespace App\Entity;
 use App\Repository\UserRepository;
 use App\Service\PhoneParser;
 use App\Validator;
+use App\Entity\Document;
 use DateTime;
 use DateTimeInterface;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -353,8 +354,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function isReadyForModerate(): bool
     {
+        // Фильтруем документы, исключая диплом (он теперь проверяется отдельно)
+        $documents = array_filter($this->getDocuments()->toArray(), function (Document $document) {
+            return $document->getName() !== Document::NAME_DIPLOMA;
+        });
+
         return (
-            count($this->getDocuments()) > 0 ||
+            count($documents) > 0 ||
             strlen((string)$this->getRequisites()->getContractNumber()) > 0
         );
     }

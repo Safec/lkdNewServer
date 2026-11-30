@@ -29,6 +29,30 @@ class Bitrix24DesignerService
             ->initFromWebhook($webhookUrl);
     }
 
+    public function findNotificationByTitle(string $title): ?int
+    {
+        try {
+            $result = $this->serviceBuilder
+                ->getCRMScope()
+                ->item()
+                ->list(
+                    $this->notificationEntityTypeId,
+                    [],
+                    ['title' => $title],   // фильтр по заголовку
+                    ['id']
+                );
+
+            $items = $result->getItems();
+            return $items !== [] ? (int)$items[0]->id : null;
+        } catch (BaseException $e) {
+            $this->logger->error('Bitrix24: ошибка поиска уведомления.', [
+                'message' => $e->getMessage(),
+                'title'   => $title,
+            ]);
+            return null;
+        }
+    }
+
     /**
      * Создаёт элемент в смарт-процессе «Дизайнеры».
      *

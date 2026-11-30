@@ -27,6 +27,7 @@ form.styles.placeholder: 'Выберите стили'
 form.info.placeholder: ''
 form.site.placeholder: design.com
 form.social_media.placeholder: '@design'
+form.diploma: 'Диплом об образовании дизайнера'
 form.save.label: Сохранить
 form.save_and_continue.label: 'Сохранить и продолжить'
 form.legal_entity.choices.ltd: ООО
@@ -189,24 +190,25 @@ form.charter.placeholder: Доверенность
 8: 8
 9: 9
 'jpg, png, pdf, doc, docx, xls, xlsx, odt, ods, zip, rar, 7z (max {size})': 'jpg, png, pdf, doc, docx, xls, xlsx, odt, ods, zip, rar, 7z (до {size})'
+documents.diploma: 'Диплом об образовании дизайнера'
 documents.self_employed.passport: 'Страницы паспорта (фотография, прописка)'
 documents.self_employed.INN: 'Свидетельство ИНН'
 documents.self_employed.SNILS: СНИЛС
 documents.self_employed.certificate: 'Справка о постановке на учет как самозанятого'
 documents.self_employed.bank_account: 'Банковские реквизиты'
-documents.self_employed.diploma: 'Диплом о профильном образовании, либо социальные сети по профилю дизайн'
+documents.self_employed.diploma: 'Диплом об образовании дизайнера'
 documents.individual.OGRNIP: 'Свидетельство ОГРНИП или лист записи о гос. регистрации с отметкой ИФНС'
 documents.individual.INN: 'Свидетельство ИНН'
 documents.individual.bank_account: 'Банковские реквизиты'
 documents.individual.passport: 'Паспорт лица, подписывающего договор (2,3,5 страницы)'
-documents.individual.diploma: 'Диплом о профильном образовании, либо социальные сети по профилю дизайн'
+documents.individual.diploma: 'Диплом об образовании дизайнера'
 documents.company.OGRN: 'Свидетельство ОГРН / лист записи о гос. регистрации с отметкой ИФНС'
 documents.company.INN_KPP: 'Свидетельство ИНН/КПП'
 documents.company.FNS_USN: 'При УСН - письмо / уведомление ФНС о применении УСН'
 documents.company.charter: Устав
 documents.company.attorney: 'Документы, подтверждающие полномочия лица, подписывающего договор (решение, протокол, доверенность) и паспорт лица, подписывающего договор (2,3,5 страницы)'
 documents.company.bank_account: 'Банковские реквизиты'
-documents.company.diploma: 'Диплом о профильном образовании, либо социальные сети по профилю дизайн'
+documents.company.diploma: 'Диплом об образовании дизайнера'
 documents.send: Отправить
 Position: Должность
 Login: Логин

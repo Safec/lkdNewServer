@@ -1,3 +1,4 @@
+{% import '_common/_requisites.documents_upload.form.html.twig' as documents_form %}
 {% extends 'designer/_layout.html.twig' %}
 
 {% block header_action %}
@@ -18,12 +19,6 @@
         </div>
 
         <div class="profile__content__right-column">
-            {% if not has_requisites|default %}
-                <div class="tooltip tooltip--warning">
-                    <div class="text-sm">Для перехода на следующий шаг, заполните все обязательные поля.</div>
-                </div>
-            {% endif %}
-
             <div class="profile__form">
 
                 <div>{{ form_errors(form) }}</div>
@@ -48,7 +43,7 @@
                 </div>
 
                 <div class="profile__form__section">
-                    <h4>Контакты</h4>
+                    <h4>Верификация</h4>
                     <div class="form-row">
                         <div data-index="{{ form.sites|length > 0 ? form.sites|last.vars.name + 1 : 0 }}"
                              data-prototype="{{ form_widget(form.sites.vars.prototype)|e('html_attr') }}"
@@ -86,7 +81,21 @@
                             </button>
                         </div>
                     </div>
+                    <div style="text-align: center" class="mb-2">или</div>
+                    <div>
+                        {{ form_label(form.diploma) }}
+                        <div class="mt-2">
+                            {{ documents_form.document_uploader(form.diploma, false) }}
+                        </div>
+                    </div>
+                    <div class="mt-5 mb-5">Достаточно заполнить одно: Сайт, Соцсети или Диплом</div>
                 </div>
+
+                {% if not has_requisites|default %}
+                    <div class="tooltip tooltip--warning">
+                        <div class="text-sm">Для перехода на следующий шаг, заполните все обязательные поля.</div>
+                    </div>
+                {% endif %}
 
                 <div class="profile__form__section">
                     {% if form.userAgreementAccepted is defined %}

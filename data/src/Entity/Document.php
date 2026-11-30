@@ -12,6 +12,8 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: DocumentRepository::class)]
 class Document
 {
+    public const NAME_DIPLOMA = 'diploma';
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -66,7 +68,23 @@ class Document
 
     public function setFiles(array $files): self
     {
-        $this->files = array_filter($files);
+        $cleanFiles = [];
+        foreach ($files as $file) {
+            if (is_array($file)) {
+                // Разворачиваем массив, если он пришел из формы
+                if (!empty($file['file'])) {
+                    $cleanFiles[] = $file['file']; // UploadedFile
+                } elseif (!empty($file['path'])) {
+                    $cleanFiles[] = $file['path']; // Строка (tmp/ или documents/)
+                }
+            } elseif ($file instanceof \Symfony\Component\HttpFoundation\File\File) {
+                $cleanFiles[] = $file;
+            } elseif (is_string($file) && trim($file) !== '') {
+                $cleanFiles[] = $file;
+            }
+        }
+
+        $this->files = $cleanFiles;
 
         return $this;
     }
