@@ -60,17 +60,22 @@ class RequestController extends AbstractController
                         $files = $document->getFiles();
 
                         foreach ($files as $fileData) {
-                            if (isset($fileData['file']))
+                            if (isset($fileData['file'])) {
                                 if ($fileData['file'] instanceof UploadedFile) {
-                                    $fileName = $this->privateUploadService->upload($fileData['file'], 'forms');
+                                    $fileName = $this->privateUploadService->upload(
+                                        $fileData['file'],
+                                        'forms'
+                                    );
 
-                                    //$file = $fileData['file'];
-                                    //$fileName = uniqid() . '.' . $file->guessExtension();
-                                    //$file->move($this->getParameter('uploads_directory'), $fileName);
                                     $uploadedFiles[$field][] = $fileName;
-                                } elseif (isset($fileData['path']) && !empty($fileData['path'])) {
+
+                                } elseif (
+                                    isset($fileData['path'])
+                                    && !empty($fileData['path'])
+                                ) {
                                     $uploadedFiles[$field][] = $fileData['path'];
                                 }
+                            }
                         }
                     } else {
                         // Тип данных не совпадает
@@ -158,17 +163,22 @@ class RequestController extends AbstractController
                         $files = $document->getFiles();
 
                         foreach ($files as $fileData) {
-                            if (isset($fileData['file']))
+                            if (isset($fileData['file'])) {
                                 if ($fileData['file'] instanceof UploadedFile) {
-                                    $fileName = $this->privateUploadService->upload($fileData['file'], 'forms');
+                                    $fileName = $this->privateUploadService->upload(
+                                        $fileData['file'],
+                                        'forms'
+                                    );
 
-                                    //$file = $fileData['file'];
-                                    //$fileName = uniqid() . '.' . $file->guessExtension();
-                                    //$file->move($this->getParameter('uploads_directory'), $fileName);
                                     $uploadedFiles[$field][] = $fileName;
-                                } elseif (isset($fileData['path']) && !empty($fileData['path'])) {
+
+                                } elseif (
+                                    isset($fileData['path'])
+                                    && !empty($fileData['path'])
+                                ) {
                                     $uploadedFiles[$field][] = $fileData['path'];
                                 }
+                            }
                         }
                     } else {
                         // Тип данных не совпадает
@@ -357,7 +367,7 @@ class RequestController extends AbstractController
         $requisites = $user->getRequisites();
 
         $notificationData = [
-            'title'           => sprintf('%s', $requisites?->getFullName() ?? $user->getUserIdentifier()),
+            'title'           => sprintf('%s от %s', $type, $requisites?->getFullName() ?? $user->getUserIdentifier()),
             'assignedById'    => 16,
             'designerPhone'   => $user->getPhone(),
             'clientFullName'  => $data['fullName'] ?? null,

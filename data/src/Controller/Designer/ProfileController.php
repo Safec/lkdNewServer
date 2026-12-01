@@ -51,18 +51,15 @@ class ProfileController extends AbstractController
         $wasFioFilled = $user->getProfile()->getFullName() !== null;
 
         // Ищем существующий диплом
-        $existingDiploma = $this->documentRepository->findOneByUserAndName($user, Document::NAME_DIPLOMA);
+        $existingDiploma = $this->documentRepository
+            ->findOneByUserAndName($user, Document::NAME_DIPLOMA);
 
-        // ВАЖНО: Создаем клон или новый объект, чтобы форма не ломала управляемую сущность
+        $formDiploma = new Document();
+        $formDiploma->setRelatedUser($user);
+        $formDiploma->setName(Document::NAME_DIPLOMA);
+
         if ($existingDiploma !== null) {
-            $formDiploma = new Document();
-            $formDiploma->setRelatedUser($user);
-            $formDiploma->setName(Document::NAME_DIPLOMA);
-            $formDiploma->setFiles($existingDiploma->getFiles()); // копируем только строки
-        } else {
-            $formDiploma = new Document();
-            $formDiploma->setRelatedUser($user);
-            $formDiploma->setName(Document::NAME_DIPLOMA);
+            $formDiploma->setFiles($existingDiploma->getFiles());
         }
 
         $form = $this->createForm(ProfileType::class, $user, [
@@ -108,18 +105,27 @@ class ProfileController extends AbstractController
             $this->userSaveService->save($user)->flush();
 
             // ---- Диплом ----
-            /** @var Document|mixed $diploma */
+            /** @var Document|null $diploma */
             $diploma = $form->get('diploma')->getData();
 
             if ($diploma instanceof Document) {
+
                 if ($existingDiploma !== null) {
+
+                    // Обновляем существующий диплом
                     $existingDiploma->setFiles($diploma->getFiles());
+
                     $diploma = $existingDiploma;
+
                 } else {
+
+                    // Создаём новый диплом
                     $diploma->setRelatedUser($user);
                     $diploma->setName(Document::NAME_DIPLOMA);
                 }
+
                 $this->documentSaveService->save($diploma);
+                $this->documentSaveService->flush();
             }
 
             // Потом сохраняем пользователя

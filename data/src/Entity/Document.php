@@ -68,23 +68,7 @@ class Document
 
     public function setFiles(array $files): self
     {
-        $cleanFiles = [];
-        foreach ($files as $file) {
-            if (is_array($file)) {
-                // Разворачиваем массив, если он пришел из формы
-                if (!empty($file['file'])) {
-                    $cleanFiles[] = $file['file']; // UploadedFile
-                } elseif (!empty($file['path'])) {
-                    $cleanFiles[] = $file['path']; // Строка (tmp/ или documents/)
-                }
-            } elseif ($file instanceof \Symfony\Component\HttpFoundation\File\File) {
-                $cleanFiles[] = $file;
-            } elseif (is_string($file) && trim($file) !== '') {
-                $cleanFiles[] = $file;
-            }
-        }
-
-        $this->files = $cleanFiles;
+        $this->files = array_filter($files);
 
         return $this;
     }

@@ -17,45 +17,40 @@ class DocumentSaveService
 
     public function save(Document $document): self
     {
-        $newFiles = [];
-        $files = $document->getFiles();
+        $document->setFiles(array_map(function ($file) {
 
-        foreach ($files as $file) {
-            // 1. Разворачиваем массив из формы (UploadFileType)
             if (is_array($file)) {
-                $uploadedFile = $file['file'] ?? null;
-                $path = $file['path'] ?? null;
-
-                if ($uploadedFile instanceof File) {
-                    $file = $uploadedFile;
-                } elseif (!empty($path) && is_string($path)) {
-                    $file = $path;
-                } else {
-                    continue;
-                }
+                /** @var File|string|null $file */
+                $file = ($file['file'] ?? null) ?: ($file['path'] ?? null);
             }
 
-            // 2. Если это новый загруженный файл
             if ($file instanceof File) {
                 try {
-                    $newFiles[] = $this->privateUploadService->upload($file, 'documents');
-                } catch (FilesystemException) {}
-                continue;
-            }
-
-            // 3. Если это строка (путь)
-            if (is_string($file) && trim($file) !== '') {
-                if ($this->privateUploadService->isTemporary($file)) {
-                    try {
-                        $newFiles[] = $this->privateUploadService->move($file, 'documents');
-                    } catch (FilesystemException) {}
-                } else {
-                    $newFiles[] = $file;
+                    return $this->privateUploadService->upload(
+                        $file,
+                        'documents'
+                    );
+                } catch (FilesystemException) {
+                    return null;
+                }
+            } elseif (
+                is_string($file)
+                && $this->privateUploadService->isTemporary($file)
+            ) {
+                try {
+                    return $this->privateUploadService->move(
+                        $file,
+                        'documents'
+                    );
+                } catch (FilesystemException) {
+                    return null;
                 }
             }
-        }
 
-        $document->setFiles($newFiles);
+            return $file;
+
+        }, $document->getFiles()));
+
         $this->documentRepository->save($document);
 
         return $this;
