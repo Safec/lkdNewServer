@@ -18,6 +18,9 @@ use Symfony\Component\Notifier\Recipient\Recipient;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Throwable;
+use App\Service\DocumentSaveService;
+use App\Entity\Document;
+use App\Repository\DocumentRepository;
 
 /**
  * @psalm-suppress PropertyNotSetInConstructor
@@ -28,7 +31,9 @@ class DesignerEditProfileController extends AbstractController
     public function __construct(
         private readonly UserSaveService $userSaveService,
         private readonly LoggerInterface $logger,
-        private readonly NotifierInterface $notifier
+        private readonly NotifierInterface $notifier,
+        private readonly DocumentSaveService $documentSaveService,
+        private readonly DocumentRepository $documentRepository
     ) {
     }
 
@@ -47,12 +52,50 @@ class DesignerEditProfileController extends AbstractController
             $formOptions['disabled_fields'][] = 'phone';
         }
 
+        // Ищем существующий диплом
+        $existingDiploma = $this->documentRepository
+            ->findOneByUserAndName($designer, Document::NAME_DIPLOMA);
+
+        $formDiploma = new Document();
+        $formDiploma->setRelatedUser($designer);
+        $formDiploma->setName(Document::NAME_DIPLOMA);
+
+        if ($existingDiploma !== null) {
+            $formDiploma->setFiles($existingDiploma->getFiles());
+        }
+        $formOptions['diploma_document'] = $formDiploma;
+
         $form = $this->createForm(ProfileType::class, $designer, $formOptions);
 
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $this->userSaveService->saveProfileForm($form)->flush();
+
+                // ---- Диплом ----
+                /** @var Document|null $diploma */
+                $diploma = $form->get('diploma')->getData();
+
+                if ($diploma instanceof Document) {
+
+                    if ($existingDiploma !== null) {
+
+                        // Обновляем существующий диплом
+                        $existingDiploma->setFiles($diploma->getFiles());
+
+                        $diploma = $existingDiploma;
+
+                    } else {
+
+                        // Создаём новый диплом
+                        $diploma->setRelatedUser($designer);
+                        $diploma->setName(Document::NAME_DIPLOMA);
+                    }
+
+                    $this->documentSaveService->save($diploma);
+                    $this->documentSaveService->flush();
+                }
+
 
                 if (!$currentDesignerActive && $form->has('active') && $form->get('active')->getData() == '1') {
                     $phone = PhoneParser::normalizeOrExcept((string)$form->get('phone')->getData());
