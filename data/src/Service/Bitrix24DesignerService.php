@@ -213,7 +213,7 @@ class Bitrix24DesignerService
         $this->logger->info('Bitrix24: файл подготовлен к отправке.', [
             'name'       => basename($filePath),
             'size'       => strlen($content),
-            'base64_len' => strlen(base64_encode($content)),
+            'base64_len' => strlen($content) * 4 / 3,
         ]);
 
         return $this->createNotificationItem($notificationData);
