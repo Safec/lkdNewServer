@@ -14,6 +14,9 @@ class UserRequest
     #[ORM\Column(type: 'integer')]
     private $id;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $bitrixNotificationId = null;
+
     #[ORM\Column(options: ['default' => false])]
     private bool $processed = false;
 
@@ -76,6 +79,18 @@ class UserRequest
     public function setProcessed(bool $processed): self
     {
         $this->processed = $processed;
+
+        return $this;
+    }
+
+    public function getBitrixNotificationId(): ?int
+    {
+        return $this->bitrixNotificationId;
+    }
+
+    public function setBitrixNotificationId(?int $bitrixNotificationId): self
+    {
+        $this->bitrixNotificationId = $bitrixNotificationId;
 
         return $this;
     }

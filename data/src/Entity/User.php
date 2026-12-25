@@ -55,6 +55,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[Ignore]
     private ?string $password = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $bitrixDesignerId = null;
+
     #[ORM\Column(options: ['default' => false])]
     #[Groups(['csv'])]
     private bool $active = false;
@@ -453,5 +456,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getModerateBy(): ?string
     {
         return $this->moderateBy;
+    }
+
+    public function getBitrixDesignerId(): ?int
+    {
+        return $this->bitrixDesignerId;
+    }
+
+    public function setBitrixDesignerId(?int $bitrixDesignerId): self
+    {
+        $this->bitrixDesignerId = $bitrixDesignerId;
+
+        return $this;
     }
 }

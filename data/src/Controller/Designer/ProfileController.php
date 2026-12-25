@@ -10,6 +10,7 @@ use App\Service\AvatarService;
 use App\Service\UserSaveService;
 use App\Service\PhoneParser;
 use App\Service\Bitrix24DesignerService;
+use App\Service\DesignerBitrixSyncService;
 use Exception;
 use League\Flysystem\FilesystemException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -36,6 +37,7 @@ class ProfileController extends AbstractController
         private readonly DocumentSaveService $documentSaveService,
         private readonly DocumentRepository $documentRepository,
         private readonly LoggerInterface $logger,
+        private readonly DesignerBitrixSyncService $designerBitrixSync,
     ) {
     }
 
@@ -133,9 +135,7 @@ class ProfileController extends AbstractController
             $this->documentSaveService->flush();
 
             // ---- СИНХРОНИЗАЦИЯ С БИТРИКС24 (вернули на место) ----
-            if (!$wasFioFilled && $user->getProfile()->getFullName() !== null) {
-                $this->syncDesignerToBitrix24($user);
-            }
+            $this->designerBitrixSync->sync($user);
 
             // ---- Верификация ----
             $profile = $user->getProfile();
@@ -162,54 +162,6 @@ class ProfileController extends AbstractController
             'form' => $form,
             'has_requisites' => $hasRequisites,
         ]);
-    }
-
-    /**
-     * Синхронизация дизайнера с Битрикс24: поиск по телефону → создание или пропуск.
-     */
-    private function syncDesignerToBitrix24(User $user): void
-    {
-        $profile = $user->getProfile();
-        $phone = $profile->getPhone();
-
-        if ($phone === null || $phone === '') {
-            return; // Без телефона искать/создавать нечего
-        }
-
-        $phone = trim((string)$phone);
-        $phone === '' ? null : PhoneParser::normalize($phone);
-
-        // 1. Проверяем, нет ли уже дизайнера с таким телефоном
-        $existingId = $this->bitrix24Service->findDesignerByPhone($phone);
-
-        if ($existingId !== null) {
-            // Дизайнер уже есть — не создаём дубликат
-            return;
-        }
-
-        // 2. Формируем данные для Битрикс24
-        $designerData = [
-            'fullName'     => $profile->getFullName(),
-            'phone'        => $phone,
-            'email'        => $profile->getEmail(),
-            'telegram'     => $profile->getTelegram(),
-            'city'         => $profile->getCity(),
-            'assignedById' => 16, // TODO: вынести в конфиг
-            'sourceId'     => 'WEB',
-            'opened'       => 'Y',
-            'sourceCustom' => 'Форма регистрации lkd.askona.ru',
-        ];
-
-        // 3. Создаём дизайнера
-        $designerId = $this->bitrix24Service->createDesignerItem($designerData);
-
-        if ($designerId === null) {
-            $this->addFlash('error', 'Не удалось создать запись в CRM. Обратитесь к администратору.');
-            return;
-        }
-
-        // 4. Создаём уведомление (опционально — если оно нужно сразу)
-        // $this->bitrix24Service->createNotificationItem([...]);
     }
 
 }

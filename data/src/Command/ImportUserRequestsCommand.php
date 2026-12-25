@@ -110,8 +110,6 @@ class ImportUserRequestsCommand extends Command
                     ? $clientPhoneNorm
                     : $clientPhoneRaw; // оставляем как есть, если невалиден
 
-
-                // ===== НАЧАЛО ВСТАВКИ =====
                 $requestData = [
                     'type'          => $d['type'],
                     'request_name'  => $d['request_name'],
@@ -134,9 +132,6 @@ class ImportUserRequestsCommand extends Command
                     $skipped++;
                     continue;
                 }
-                // ===== КОНЕЦ ВСТАВКИ =====
-
-
 
                 $request = new UserRequest();
                 $request->setUser($user);

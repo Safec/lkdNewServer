@@ -20,6 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Throwable;
+use App\Service\DesignerBitrixSyncService;
 
 use function Symfony\Component\Translation\t;
 
@@ -31,7 +32,8 @@ class DocumentsUploadController extends AbstractController
 {
     public function __construct(
         private readonly DocumentSaveService $documentSaveService,
-        private readonly LoggerInterface $logger
+        private LoggerInterface $logger,
+        private readonly DesignerBitrixSyncService $designerBitrixSync
     ) {
     }
 
@@ -64,6 +66,8 @@ class DocumentsUploadController extends AbstractController
             }
 
             $this->documentSaveService->flush();
+
+            $this->designerBitrixSync->sync($designer);
 
             $this->addFlash('success', 'Документы загружены.');
 

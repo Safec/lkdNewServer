@@ -16,6 +16,7 @@ parameters:
     bitrix24.webhook_url: '%env(BITRIX24_WEBHOOK)%'
     bitrix24.designer_entity_type_id: '%env(int:BITRIX24_DESIGNER_ENTITY_TYPE_ID)%'
     bitrix24.notification_entity_type_id: '%env(int:BITRIX24_NOTIFICATION_ENTITY_TYPE_ID)%'
+    bitrix24.assigned_by_id: '%env(int:BITRIX24_ASSIGNED_BY_ID)%'
 
 when@dev:
     parameters:
@@ -86,9 +87,27 @@ services:
 
     App\Service\Bitrix24DesignerService:
         arguments:
-            $webhookUrl: '%bitrix24.webhook_url%'
-            $designerEntityTypeId: '%bitrix24.designer_entity_type_id%'
-            $notificationEntityTypeId: '%bitrix24.notification_entity_type_id%'
+            $webhookUrl: '%env(BITRIX24_WEBHOOK)%'
+            $designerEntityTypeId: '%env(int:BITRIX24_DESIGNER_ENTITY_TYPE_ID)%'
+            $notificationEntityTypeId: '%env(int:BITRIX24_NOTIFICATION_ENTITY_TYPE_ID)%'
+            $privateStorage: '@private.storage'
+
+    App\Service\DesignerBitrixSyncService:
+        arguments:
+            $assignedById: '%bitrix24.assigned_by_id%'
+
+    App\Command\ImportBitrixDesignersCommand:
+        arguments:
+            $designerBitrixSync: '@App\Service\DesignerBitrixSyncService'
+
+    App\Command\ImportBitrixUserRequestsCommand:
+        arguments:
+            $privateStorage: '@private.storage'
+            $assignedById: '%bitrix24.assigned_by_id%'
+
+    App\Controller\Designer\RequestController:
+        arguments:
+            $assignedById: '%bitrix24.assigned_by_id%'
 
     Dadata\DadataClient:
         arguments:

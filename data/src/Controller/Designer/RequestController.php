@@ -10,6 +10,7 @@ use App\Form\Designer\DiscountRequestType;
 use App\Form\Designer\ModelsRequestType;
 use App\Form\Designer\QuestionRequestType;
 use App\Service\Bitrix24DesignerService;
+use App\Service\DesignerBitrixSyncService;
 use App\Service\DocumentSaveService;
 use App\Repository\UserRequestRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,6 +25,7 @@ use Symfony\Component\Mime\Message;
 use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use App\Service\PhoneParser;
 
 class RequestController extends AbstractController
 {
@@ -32,7 +34,8 @@ class RequestController extends AbstractController
         private UrlGeneratorInterface $urlGenerator,
         private readonly \App\Service\PrivateUploadService $privateUploadService,
         private UserRequestRepository $userRequestRepository,
-        private readonly Bitrix24DesignerService $bitrix24Service
+        private readonly Bitrix24DesignerService $bitrix24Service,
+        private readonly string $assignedById,
     ) {
     }
 
@@ -105,7 +108,9 @@ class RequestController extends AbstractController
                 $user,
                 'Уведомление о заказе',
                 $data,
-                $uploadedFiles
+                $uploadedFiles,
+                $userRequest,
+                $em
             );
 
             // Отправка email
@@ -359,59 +364,133 @@ class RequestController extends AbstractController
         UserInterface $user,
         string $type,
         array $data,
-        array $uploadedFiles = []
+        array $uploadedFiles = [],
+        ?UserRequest $userRequest = null,
+        ?EntityManagerInterface $em = null,
     ): void {
         if (!$user instanceof User) {
             return;
         }
+
         $requisites = $user->getRequisites();
+        $phone = (string)$user->getPhone();
+        $phoneNorm = PhoneParser::normalize($phone);
+
+        // 1. Найти/создать дизайнера
+        $designerBitrixId = $user->getBitrixDesignerId();
+
+        if ($designerBitrixId === null && PhoneParser::isValid($phoneNorm)) {
+            $designerBitrixId = $this->bitrix24Service->findDesignerByPhone($phoneNorm);
+
+            if ($designerBitrixId !== null) {
+                $user->setBitrixDesignerId($designerBitrixId);
+            }
+        }
+
+        if ($designerBitrixId === null && PhoneParser::isValid($phoneNorm)) {
+            $profile = $user->getProfile();
+            $designerData = [
+                'fullName'     => $profile->getFullName(),
+                'phone'        => $phoneNorm,
+                'email'        => $user->getEmail(),
+                'telegram'     => $profile->getTelegram(),
+                'city'         => $profile->getCity(),
+                'assignedById' => (int)$this->assignedById,
+                'sourceId'     => 'WEB',
+                'opened'       => 'Y',
+                'sourceCustom' => 'Форма регистрации lkd.askona.ru',
+            ];
+            $designerBitrixId = $this->bitrix24Service->createDesignerItem($designerData);
+
+            if ($designerBitrixId !== null) {
+                $user->setBitrixDesignerId($designerBitrixId);
+            }
+        }
 
         $notificationData = [
             'title'           => sprintf('%s от %s', $type, $requisites?->getFullName() ?? $user->getUserIdentifier()),
-            'assignedById'    => 16,
-            'designerPhone'   => $user->getPhone(),
+            'assignedById'    => (int)$this->assignedById,
+            'designerPhone'   => $phoneNorm,
             'clientFullName'  => $data['fullName'] ?? null,
             'clientPhone'     => $data['phone'] ?? null,
             'deliveryAddress' => $data['address'] ?? null,
             'project'         => $this->buildProjectDescription($type, $data),
             'opened'          => 'Y',
+            'createdAt'       => $userRequest?->getCreatedAt()?->format('d.m.Y'),
         ];
 
-        // Собираем все файлы (invoice + project_info) в один ZIP
+        if ($designerBitrixId !== null) {
+            $notificationData['parentId1042'] = $designerBitrixId;
+        }
+
+        // ZIP из attached
         $allFiles = [];
         foreach ($uploadedFiles as $field => $files) {
             foreach ($files as $fileName) {
-                $path = $this->getParameter('kernel.project_dir') . '/uploads/' . $fileName;
-                if (is_file($path)) {
-                    $allFiles[$fileName] = $path;
+                if ($this->privateUploadService->privateStorage->has($fileName)) {
+                    $allFiles[] = $fileName;
                 }
             }
         }
 
-        $filePaths = [];
-        $zipPath = null;
+        $zipRelativePath = null;
         if ($allFiles !== []) {
-            $zipPath = $this->getParameter('kernel.project_dir') . '/uploads/tmp/notification_' . uniqid() . '.zip';
-            $zip = new \ZipArchive();
-            if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true) {
-                foreach ($allFiles as $name => $path) {
-                    $zip->addFile($path, $name);
-                }
-                $zip->close();
-                if (is_file($zipPath) && filesize($zipPath) > 0) {
-                    $filePaths[] = $zipPath;
-                }
+            $zipContent = $this->buildZip($allFiles);
+            if ($zipContent !== null) {
+                $zipRelativePath = 'tmp/notification_' . uniqid() . '.zip';
+                $this->privateUploadService->privateStorage->write($zipRelativePath, $zipContent);
             }
         }
 
         try {
-            $this->bitrix24Service->createNotificationItemWithFiles($notificationData, $filePaths);
+            $notificationId = $this->bitrix24Service->createNotificationItemWithFilesFromStorage(
+                $notificationData,
+                $zipRelativePath !== null ? [$zipRelativePath] : []
+            );
+
+            if ($notificationId !== null) {
+                if ($userRequest !== null && $em !== null) {
+                    $userRequest->setBitrixNotificationId($notificationId);
+                    $em->flush();
+                }
+
+                // ===== Комментарий в таймлайн с отдельными файлами =====
+                if ($allFiles !== []) {
+                    $this->bitrix24Service->addNotificationTimelineComment(
+                        $notificationId,
+                        $allFiles,                 // ← отдельные файлы, не ZIP
+                        'Файлы уведомления'
+                    );
+                }
+            }
         } finally {
-            // Удаляем временный ZIP после отправки (успешной или нет)
-            if ($zipPath !== null && is_file($zipPath)) {
-                @unlink($zipPath);
+            if ($zipRelativePath !== null && $this->privateUploadService->privateStorage->has($zipRelativePath)) {
+                $this->privateUploadService->privateStorage->delete($zipRelativePath);
             }
         }
+    }
+
+    private function buildZip(array $filePaths): ?string
+    {
+        $tmpFile = tempnam(sys_get_temp_dir(), 'bitrix_notify_') . '.zip';
+        $zip = new \ZipArchive();
+
+        if ($zip->open($tmpFile, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            @unlink($tmpFile);
+            return null;
+        }
+
+        foreach ($filePaths as $path) {
+            if ($this->privateUploadService->privateStorage->has($path)) {
+                $zip->addFromString(basename($path), $this->privateUploadService->privateStorage->read($path));
+            }
+        }
+
+        $zip->close();
+        $content = file_get_contents($tmpFile);
+        @unlink($tmpFile);
+
+        return $content === false ? null : $content;
     }
 
     /**

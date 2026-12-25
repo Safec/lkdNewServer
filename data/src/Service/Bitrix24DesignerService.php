@@ -7,6 +7,7 @@ namespace App\Service;
 use Bitrix24\SDK\Core\Exceptions\BaseException;
 use Bitrix24\SDK\Services\ServiceBuilder;
 use Bitrix24\SDK\Services\ServiceBuilderFactory;
+use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
@@ -17,13 +18,16 @@ use Symfony\Component\EventDispatcher\EventDispatcher;
  */
 class Bitrix24DesignerService
 {
+    private const DESIGNER_ARCHIVE_FIELD = 'UF_CRM_8_1791537547965';
+
     private ServiceBuilder $serviceBuilder;
 
     public function __construct(
         private string $webhookUrl,
         private int $designerEntityTypeId,
         private int $notificationEntityTypeId,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private FilesystemOperator $privateStorage,
     ) {
         $this->serviceBuilder = (new ServiceBuilderFactory(new EventDispatcher(), $logger))
             ->initFromWebhook($webhookUrl);
@@ -38,7 +42,7 @@ class Bitrix24DesignerService
                 ->list(
                     $this->notificationEntityTypeId,
                     [],
-                    ['title' => $title],   // фильтр по заголовку
+                    ['title' => $title],
                     ['id']
                 );
 
@@ -54,10 +58,139 @@ class Bitrix24DesignerService
     }
 
     /**
-     * Создаёт элемент в смарт-процессе «Дизайнеры».
+     * Возвращает всех дизайнеров (постранично).
      *
-     * @param array $designerData Данные дизайнера (см. маппинг ниже).
-     * @return int|null ID созданного элемента или null при ошибке.
+     * @return array<int, object>
+     */
+    public function listAllDesigners(array $select = ['id']): array
+    {
+        $all = [];
+        $start = 0;
+
+        do {
+            $result = $this->serviceBuilder
+                ->getCRMScope()
+                ->item()
+                ->list(
+                    $this->designerEntityTypeId,
+                    ['id' => 'ASC'],
+                    [],
+                    $select,
+                    $start
+                );
+
+            $items = $result->getItems();
+            foreach ($items as $item) {
+                $all[] = $item;
+            }
+
+            $start += 50;
+        } while (count($items) === 50);
+
+        return $all;
+    }
+
+    /**
+     * Возвращает текущую стадию дизайнера (stageId).
+     */
+    public function getDesignerStage(int $bitrixId): ?string
+    {
+        try {
+            $result = $this->serviceBuilder
+                ->getCRMScope()
+                ->item()
+                ->get($this->designerEntityTypeId, $bitrixId, ['stageId']);
+
+            return $result->item()->stageId ?? null;
+        } catch (BaseException $e) {
+            $this->logger->error('Bitrix24: ошибка получения стадии дизайнера.', [
+                'item_id' => $bitrixId,
+                'message' => $e->getMessage(),
+            ]);
+            return null;
+        }
+    }
+
+    public function addNotificationTimelineComment(int $notificationBitrixId, array $filePaths, string $comment = 'Файлы уведомления'): bool
+    {
+        try {
+            $files = [];
+            foreach ($filePaths as $path) {
+                if ($this->privateStorage->has($path)) {
+                    $files[] = [
+                        basename($path),
+                        base64_encode($this->privateStorage->read($path)),
+                    ];
+                }
+            }
+
+            if ($files === []) {
+                return false;
+            }
+
+            $this->serviceBuilder
+                ->getCRMScope()
+                ->core
+                ->call('crm.timeline.comment.add', [
+                    'fields' => [
+                        'ENTITY_ID'   => $notificationBitrixId,
+                        'ENTITY_TYPE' => 'DYNAMIC_1044',
+                        'COMMENT'     => $comment,
+                        'FILES'       => $files,
+                    ],
+                ]);
+
+            return true;
+        } catch (BaseException $e) {
+            $this->logger->error('Bitrix24: ошибка добавления комментария в таймлайн уведомления.', [
+                'notification_id' => $notificationBitrixId,
+                'message'         => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    public function addDesignerTimelineComment(int $designerBitrixId, array $filePaths, string $comment = 'Документы дизайнера'): bool
+    {
+        try {
+            $files = [];
+            foreach ($filePaths as $path) {
+                if ($this->privateStorage->has($path)) {
+                    $files[] = [
+                        basename($path),
+                        base64_encode($this->privateStorage->read($path)),
+                    ];
+                }
+            }
+
+            if ($files === []) {
+                return false;
+            }
+
+            $this->serviceBuilder
+                ->getCRMScope()
+                ->core
+                ->call('crm.timeline.comment.add', [
+                    'fields' => [
+                        'ENTITY_ID'   => $designerBitrixId,
+                        'ENTITY_TYPE' => 'DYNAMIC_1042',
+                        'COMMENT'     => $comment,
+                        'FILES'       => $files,
+                    ],
+                ]);
+
+            return true;
+        } catch (BaseException $e) {
+            $this->logger->error('Bitrix24: ошибка добавления комментария в таймлайн.', [
+                'designer_id' => $designerBitrixId,
+                'message'     => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
+    /**
+     * Создаёт элемент в смарт-процессе «Дизайнеры».
      */
     public function createDesignerItem(array $designerData): ?int
     {
@@ -71,7 +204,6 @@ class Bitrix24DesignerService
                 'opened'       => $designerData['opened'] ?? 'Y',
             ];
 
-            // Пользовательские поля «Дизайнеров»
             $fullName = $designerData['fullName'] ?? $this->buildTitle($designerData);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1785681584', $fullName);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1785681594', $designerData['nrec'] ?? null);
@@ -85,10 +217,7 @@ class Bitrix24DesignerService
             $this->assignIfNotEmpty($fields, 'ufCrm8_1786521823', $designerData['sourceCustom'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1786523515', $designerData['edo'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1786523572552', $designerData['city'] ?? null);
-
             $this->assignIfNotEmpty($fields, 'ufCrm8_1791187413813', true);
-
-            // Связь с уведомлением, если уже известно
             $this->assignIfNotEmpty($fields, 'parentId1044', $designerData['parentId1044'] ?? null);
 
             $fields = array_filter($fields, static fn($v) => $v !== null);
@@ -119,10 +248,81 @@ class Bitrix24DesignerService
     }
 
     /**
-     * Создаёт элемент в смарт-процессе «Уведомление».
+     * Обновляет элемент «Дизайнеры» (только переданные поля).
+     */
+    public function updateDesignerItem(int $bitrixId, array $fields): bool
+    {
+        try {
+            $fields = array_filter($fields, static fn($v) => $v !== null && $v !== '');
+
+            if ($fields === []) {
+                return true;
+            }
+
+            $this->serviceBuilder
+                ->getCRMScope()
+                ->item()
+                ->update($this->designerEntityTypeId, $bitrixId, $fields);
+
+            $this->logger->info('Bitrix24: обновлён элемент «Дизайнеры».', [
+                'item_id'        => $bitrixId,
+                'entity_type_id' => $this->designerEntityTypeId,
+            ]);
+
+            return true;
+        } catch (BaseException $e) {
+            $this->logger->error('Bitrix24: ошибка обновления «Дизайнеры».', [
+                'message' => $e->getMessage(),
+                'code'    => $e->getCode(),
+                'item_id' => $bitrixId,
+                'fields'  => $fields,
+            ]);
+
+            return false;
+        }
+    }
+
+    public function setDesignerStage(int $bitrixId, string $stageId): bool
+    {
+        return $this->updateDesignerItem($bitrixId, ['stageId' => $stageId]);
+    }
+
+    public function findOrCreateDesignerByPhone(string $phone, array $designerData): ?int
+    {
+        $existingId = $this->findDesignerByPhone($phone);
+
+        if ($existingId !== null) {
+            return $existingId;
+        }
+
+        return $this->createDesignerItem($designerData);
+    }
+
+    /**
+     * Собирает ZIP из всех документов пользователя и пишет в поле «Архив документов».
      *
-     * @param array $notificationData Данные уведомления.
-     * @return int|null ID созданного элемента или null при ошибке.
+     * @param string[] $filePaths Относительные пути внутри private.storage.
+     */
+    public function syncDesignerArchive(int $bitrixId, array $filePaths): bool
+    {
+        $zipContent = $this->buildArchiveZipContent($filePaths);
+
+        if ($zipContent === null) {
+            $this->logger->warning('Bitrix24: не удалось собрать архив документов.', [
+                'item_id' => $bitrixId,
+                'files'   => $filePaths,
+            ]);
+
+            return false;
+        }
+
+        return $this->updateDesignerItem($bitrixId, [
+            self::DESIGNER_ARCHIVE_FIELD => ['archive.zip', base64_encode($zipContent)],
+        ]);
+    }
+
+    /**
+     * Создаёт элемент в смарт-процессе «Уведомление».
      */
     public function createNotificationItem(array $notificationData): ?int
     {
@@ -133,17 +333,15 @@ class Bitrix24DesignerService
                 'contactIds'   => $notificationData['contactIds'] ?? null,
                 'companyId'    => $notificationData['companyId'] ?? null,
                 'opened'       => $notificationData['opened'] ?? 'Y',
-                // sourceId НЕ передаём: у «Уведомления» source выключен
             ];
 
-            // Пользовательские поля «Уведомления»
             $this->assignIfNotEmpty($fields, 'ufCrm10_1785741627984', $notificationData['designerPhone'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm10_1785741642648', $notificationData['clientPhone'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm10_1785741651080', $notificationData['deliveryAddress'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm10_1785741661079', $notificationData['clientFullName'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm10_1785741723360', $notificationData['project'] ?? null);
+            $this->assignIfNotEmpty($fields, 'ufCrm10_1798196102741', $notificationData['createdAt'] ?? null);
 
-            // Связь с дизайнером — ключевое поле
             $this->assignIfNotEmpty($fields, 'parentId1042', $notificationData['parentId1042'] ?? null);
             if (!empty($notificationData['projectFiles'])) {
                 $fields['ufCrm10_1785741729607'] = $notificationData['projectFiles'];
@@ -179,41 +377,38 @@ class Bitrix24DesignerService
     }
 
     /**
-     * Создаёт уведомление с файлами, переданными в Base64.
+     * Создаёт уведомление с файлами из private.storage (относительные пути).
      *
-     * @param array $notificationData
-     * @param string[] $localFilePaths Абсолютные пути к файлам на сервере.
-     * @return int|null
+     * @param string[] $relativePaths Относительные пути внутри private.storage.
      */
-    public function createNotificationItemWithFiles(array $notificationData, array $localFilePaths = []): ?int
+    public function createNotificationItemWithFilesFromStorage(array $notificationData, array $relativePaths = []): ?int
     {
-        if ($localFilePaths === []) {
+        if ($relativePaths === []) {
             return $this->createNotificationItem($notificationData);
         }
 
-        $filePath = $localFilePaths[0]; // поле одиночное — берём только первый файл
+        $path = $relativePaths[0];
 
-        if (!is_file($filePath)) {
-            $this->logger->warning('Bitrix24: файл не найден, пропускаем.', ['path' => $filePath]);
+        if (!$this->privateStorage->has($path)) {
+            $this->logger->warning('Bitrix24: файл не найден в storage.', ['path' => $path]);
             return $this->createNotificationItem($notificationData);
         }
 
-        $content = file_get_contents($filePath);
-        if ($content === false || $content === '') {
-            $this->logger->warning('Bitrix24: не удалось прочитать файл.', ['path' => $filePath]);
+        $content = $this->privateStorage->read($path);
+
+        if ($content === '') {
+            $this->logger->warning('Bitrix24: не удалось прочитать файл из storage.', ['path' => $path]);
             return $this->createNotificationItem($notificationData);
         }
 
-        // Поле ufCrm10_1785741729607 — одиночное, формат: ["имя", "base64"]
         $notificationData['projectFiles'] = [
-            basename($filePath),
+            basename($path),
             base64_encode($content),
         ];
 
         $this->logger->info('Bitrix24: файл подготовлен к отправке.', [
-            'name'       => basename($filePath),
+            'name'       => basename($path),
             'size'       => strlen($content),
-            'base64_len' => strlen($content) * 4 / 3,
         ]);
 
         return $this->createNotificationItem($notificationData);
@@ -232,7 +427,6 @@ class Bitrix24DesignerService
             return ['designerId' => null, 'notificationId' => null];
         }
 
-        // Формируем уведомление, автоматически проставляя связь с дизайнером
         $notificationData ??= [];
         $notificationData['parentId1042'] ??= $designerId;
         $notificationData['title'] ??= 'Новый дизайнер: ' . $this->buildTitle($designerData);
@@ -247,9 +441,33 @@ class Bitrix24DesignerService
         ];
     }
 
-    /**
-     * Заголовок элемента.
-     */
+    public function findDesignerByPhone(string $phone): ?int
+    {
+        try {
+            $result = $this->serviceBuilder
+                ->getCRMScope()
+                ->item()
+                ->list(
+                    $this->designerEntityTypeId,
+                    [],
+                    ['ufCrm8_1785681675' => $phone],
+                    ['id']
+                );
+
+            $items = $result->getItems();
+
+            return $items !== [] ? (int)$items[0]->id : null;
+
+        } catch (BaseException $e) {
+            $this->logger->error('Bitrix24: ошибка поиска дизайнера по телефону.', [
+                'message' => $e->getMessage(),
+                'phone'   => $phone,
+            ]);
+
+            return null;
+        }
+    }
+
     private function buildTitle(array $data): string
     {
         if (!empty($data['fullName'])) {
@@ -267,42 +485,6 @@ class Bitrix24DesignerService
         return $title !== '' ? $title : 'Новый дизайнер';
     }
 
-    /**
-     * Ищет дизайнера в Битрикс24 по номеру телефона.
-     *
-     * @param string $phone Номер телефона.
-     * @return int|null ID найденного дизайнера или null, если не найден.
-     */
-    public function findDesignerByPhone(string $phone): ?int
-    {
-        try {
-            $result = $this->serviceBuilder
-                ->getCRMScope()
-                ->item()
-                ->list(
-                    $this->designerEntityTypeId,
-                    [],                                       // order
-                    ['ufCrm8_1785681675' => $phone],          // filter
-                    ['id']                                    // select
-                );
-
-            $items = $result->getItems();
-
-            return $items !== [] ? (int)$items[0]->id : null;
-
-        } catch (BaseException $e) {
-            $this->logger->error('Bitrix24: ошибка поиска дизайнера по телефону.', [
-                'message' => $e->getMessage(),
-                'phone'   => $phone,
-            ]);
-
-            return null;
-        }
-    }
-
-    /**
-     * Добавляет поле, только если значение не пустое.
-     */
     private function assignIfNotEmpty(array &$fields, string $code, mixed $value): void
     {
         if ($value === null || $value === '') {
@@ -310,5 +492,80 @@ class Bitrix24DesignerService
         }
 
         $fields[$code] = $value;
+    }
+
+    /**
+     * Собирает ZIP в память и возвращает его содержимое.
+     *
+     * @param string[] $filePaths Относительные пути внутри private.storage.
+     */
+    private function buildArchiveZipContent(array $filePaths): ?string
+    {
+        $existing = [];
+
+        foreach ($filePaths as $path) {
+            try {
+                if ($this->privateStorage->has($path)) {
+                    $existing[$path] = $this->privateStorage->read($path);
+                } else {
+                    $this->logger->warning('Bitrix24: файл не найден в storage, пропуск.', ['path' => $path]);
+                }
+            } catch (\Throwable $e) {
+                $this->logger->warning('Bitrix24: не удалось прочитать файл для архива.', [
+                    'path'  => $path,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        if ($existing === []) {
+            return null;
+        }
+
+        $tmpFile = tempnam(sys_get_temp_dir(), 'bitrix_archive_') . '.zip';
+        $zip = new \ZipArchive();
+
+        if ($zip->open($tmpFile, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            @unlink($tmpFile);
+            return null;
+        }
+
+        foreach ($existing as $path => $content) {
+            $zip->addFromString(basename($path), $content);
+        }
+
+        $zip->close();
+
+        $content = file_get_contents($tmpFile);
+        @unlink($tmpFile);
+
+        return $content === false ? null : $content;
+    }
+
+    public function debugItemGet(int $entityTypeId, int $itemId, array $select = []): array
+    {
+        $result = $this->serviceBuilder
+            ->getCRMScope()
+            ->item()
+            ->get($entityTypeId, $itemId, $select);
+
+        return [
+            'class' => get_class($result),
+            'item'  => $result->item(),
+        ];
+    }
+
+    public function debugCoreCall(string $method, array $params = []): array
+    {
+        $result = $this->serviceBuilder
+            ->getCRMScope()
+            ->core
+            ->call($method, $params);
+
+        return [
+            'class'   => get_class($result),
+            'result'  => $result->getResponseData()->getResult(),
+            'errors'  => $result->getResponseData()->getErrors(),
+        ];
     }
 }

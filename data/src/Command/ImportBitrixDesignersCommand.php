@@ -22,7 +22,7 @@ class ImportBitrixDesignersCommand extends Command
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly UserRepository $userRepository,
-        private readonly Bitrix24DesignerService $bitrix24,
+        private readonly DesignerBitrixSyncService $designerBitrixSync,
     ) {
         parent::__construct();
     }
