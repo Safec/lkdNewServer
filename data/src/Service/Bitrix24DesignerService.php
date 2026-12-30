@@ -10,6 +10,7 @@ use Bitrix24\SDK\Services\ServiceBuilderFactory;
 use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcher;
+use Psr\Log\NullLogger;
 
 /**
  * Сервис для работы со смарт-процессами Битрикс24:
@@ -29,7 +30,7 @@ class Bitrix24DesignerService
         private LoggerInterface $logger,
         private FilesystemOperator $privateStorage,
     ) {
-        $this->serviceBuilder = (new ServiceBuilderFactory(new EventDispatcher(), $logger))
+        $this->serviceBuilder = (new ServiceBuilderFactory(new EventDispatcher(), new NullLogger()))
             ->initFromWebhook($webhookUrl);
     }
 
