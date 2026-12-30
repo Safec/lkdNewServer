@@ -215,7 +215,7 @@ class Bitrix24DesignerService
             $this->assignIfNotEmpty($fields, 'ufCrm8_1785681701', $designerData['whatsapp'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1785681727', $designerData['agentStatus'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1786093641033', $designerData['additionalContacts'] ?? null);
-            $this->assignIfNotEmpty($fields, 'ufCrm8_1786521823', $designerData['sourceCustom'] ?? null);
+            $this->assignIfNotEmpty($fields, 'ufCrm8_1791537654775', $designerData['sourceCustom'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1786523515', $designerData['edo'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1786523572552', $designerData['city'] ?? null);
             $this->assignIfNotEmpty($fields, 'ufCrm8_1791187413813', true);
