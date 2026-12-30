@@ -127,6 +127,9 @@ class DesignerBitrixSyncService
                 if ($currentStage === self::STAGE_NEW) {
                     $this->bitrix24->setDesignerStage($bitrixId, self::STAGE_PREPARATION);
                 }
+
+                $this->bitrix24->addDesignerTimelineComment($bitrixId, $files, 'Документы дизайнера');
+
             } else {
                 $this->logger->warning('DesignerBitrixSync: архив не загружен, стадия не изменена.', [
                     'user_id'   => $user->getId(),
